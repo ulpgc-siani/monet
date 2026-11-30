@@ -562,7 +562,7 @@ AND (::options::)
   </entry>
   <entry key="NODE_LIST_LOAD_ITEMS_GROUPBY_DATE_LT_OPTION">
     <![CDATA[
-::or:: ::referencetable::::name::$ex <= STR_TO_DATE("::value::", "%d/%m/%Y") + interval 1 day
+::or:: ::referencetable::::name::$ex < STR_TO_DATE("::value::", "%d/%m/%Y") + interval 1 day
 ]]>
   </entry>
   <entry key="NODE_LIST_LOAD_ITEMS_GROUPBY_DATE_GT_OPTION">

@@ -565,7 +565,7 @@ AND (::options::)
   </entry>
   <entry key="NODE_LIST_LOAD_ITEMS_GROUPBY_DATE_LT_OPTION">
     <![CDATA[
-::or:: ::referencetable::::name::$ex <= to_date('::value::', 'DD/MM/YYYY')
+::or:: ::referencetable::::name::$ex < to_date('::value::', 'DD/MM/YYYY') + 1
 ]]>
   </entry>
   <entry key="NODE_LIST_LOAD_ITEMS_GROUPBY_DATE_GT_OPTION">
