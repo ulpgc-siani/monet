@@ -49,8 +49,11 @@ public class PushClient {
 		this.context.getResponse().setContentType("text/html;charset=UTF-8");
 
 		String message;
-		while ((message = messageQueue.poll()) != null) {
-			this.push(message);
+		while ((message = this.messageQueue.peek()) != null) {
+			if (!this.tryPush(message))
+				break;
+
+			this.messageQueue.poll();
 		}
 	}
 
@@ -60,6 +63,11 @@ public class PushClient {
 	}
 
 	public synchronized void push(String message) {
+		if (!this.tryPush(message))
+			this.messageQueue.add(message);
+	}
+
+	private boolean tryPush(String message) {
 		ServletResponse response = null;
 		PrintWriter writer = null;
 
@@ -79,9 +87,10 @@ public class PushClient {
 					writer.println(message);
 					writer.println("/--end--/");
 				}
+
 				writer.flush();
 				response.flushBuffer();
-				return;
+				return true;
 			}
 		} catch (Exception e) {
 			try {
@@ -95,8 +104,9 @@ public class PushClient {
 			}
 			this.context = null;
 		}
+
 		//Channel closed
-		this.messageQueue.add(message);
+		return false;
 	}
 
 	public void destroy() {
