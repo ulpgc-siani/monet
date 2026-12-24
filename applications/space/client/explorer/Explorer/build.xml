@@ -2,6 +2,10 @@
 <project basedir="." default="build" name="Explorer Client Publisher">
 
   <property name="gwt.sdk" location="../gwt_sdk" />
+  <property name="local.sass" location="../../../../../out/tools/sass/gems/sass-3.4.25/bin/sass"/>
+  <condition property="sass.executable" value="${local.sass}" else="sass">
+    <available file="${local.sass}"/>
+  </condition>
 
   <path id="project.class.path">
     <pathelement location="${gwt.sdk}/gwt-user.jar"/>
@@ -83,7 +87,8 @@
 
   <target name="sass">
     <property name="css-dest" location="war/themes/${theme-name}/styles"/>
-    <apply executable="sass" dest="${css-dest}">
+    <mkdir dir="${css-dest}"/>
+    <apply executable="${sass.executable}" dest="${css-dest}" failonerror="true">
       <srcfile/>
       <targetfile/>
       <fileset dir="web/themes/${theme-name}/styles" includes="**/*.sass" excludes="**/_*"/>

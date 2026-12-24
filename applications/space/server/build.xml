@@ -4,53 +4,52 @@
   <property name="debuglevel" value="source,lines,vars"/>
   <property name="target" value="1.7"/>
   <property name="source" value="1.7"/>
+  <condition property="maven.executable" value="mvn.cmd" else="mvn">
+    <os family="windows"/>
+  </condition>
+  <property name="mobile.dependencies.dir" location="build/dependencies/mobile-shared"/>
+  <property name="federation.shared.dependencies.dir" location="build/dependencies/federation-shared"/>
+  <property name="federation.client.dependencies.dir" location="build/dependencies/federation-client"/>
+  <property name="federation.setup.dependencies.dir" location="build/dependencies/federation-setup"/>
+  <property name="server.dependencies.dir" location="build/dependencies/server"/>
+  <!-- These modules are compiled below from the checked-out sources. -->
+  <property name="source.artifacts" value="mobile-shared,federation-shared,federation-client,federation-setup,templation"/>
 
   <path id="Web App Libraries.libraryclasspath">
-    <pathelement location="WebContent/WEB-INF/lib"/>
-    <fileset dir="WebContent/WEB-INF/lib">
-      <include name="**/*.jar"/>
-    </fileset>
-    <pathelement location="lib"/>
-    <fileset dir="lib">
+    <fileset dir="${server.dependencies.dir}">
       <include name="**/*.jar"/>
     </fileset>
   </path>
   <path id="monet.classpath">
-    <pathelement location="WebContent/WEB-INF/classes"/>
+    <pathelement location="dist/WEB-INF/classes"/>
     <pathelement location="WebContent/WEB-INF/user"/>
     <path refid="Web App Libraries.libraryclasspath"/>
   </path>
 
   <path id="Federation.libraryclasspath">
-    <pathelement location="../../federation/server/WebContent/WEB-INF/lib"/>
-    <fileset dir="../../federation/server/WebContent/WEB-INF/lib">
-      <include name="**/*.jar"/>
-    </fileset>
-    <pathelement location="lib"/>
-    <fileset dir="lib">
+    <fileset dir="${federation.client.dependencies.dir}">
       <include name="**/*.jar"/>
     </fileset>
   </path>
   <path id="federation.classpath">
-    <pathelement location="WebContent/WEB-INF/classes"/>
+    <pathelement location="dist/WEB-INF/classes"/>
     <path refid="Federation.libraryclasspath"/>
   </path>
 
   <path id="federation_shared.classpath">
-    <pathelement location="../../federation/shared/lib"/>
-    <fileset dir="../../federation/shared/lib">
+    <pathelement location="dist/WEB-INF/classes"/>
+    <fileset dir="${federation.shared.dependencies.dir}">
       <include name="**/*.jar"/>
     </fileset>
   </path>
 
   <path id="Mobile.libraryclasspath">
-    <pathelement location="../../mobile/shared/lib"/>
-    <fileset dir="../../mobile/shared/lib">
+    <fileset dir="${mobile.dependencies.dir}">
       <include name="**/*.jar"/>
     </fileset>
   </path>
   <path id="mobile.classpath">
-    <pathelement location="WebContent/WEB-INF/classes"/>
+    <pathelement location="dist/WEB-INF/classes"/>
     <path refid="Mobile.libraryclasspath"/>
   </path>
 
@@ -66,13 +65,12 @@
   </path>
 
   <path id="FederationSetupApi.libraryclasspath">
-    <pathelement location="../../../utils/apis/monet.api.federation.setupservice/lib"/>
-    <fileset dir="../../../utils/apis/monet.api.federation.setupservice/lib">
+    <fileset dir="${federation.setup.dependencies.dir}">
       <include name="**/*.jar"/>
     </fileset>
   </path>
   <path id="federation_setup_api.classpath">
-    <pathelement location="bin"/>
+    <pathelement location="dist/WEB-INF/classes"/>
     <path refid="FederationSetupApi.libraryclasspath"/>
   </path>
 
@@ -91,7 +89,38 @@
   <target depends="build-server,build-clients" name="build"/>
   <target depends="build-server,build-clients-debug" name="build-debug"/>
 
-  <target depends="init" name="build-server">
+  <macrodef name="resolve-maven-dependencies">
+    <attribute name="dir"/>
+    <attribute name="output"/>
+    <attribute name="scope" default="compile"/>
+    <sequential>
+      <mkdir dir="@{output}"/>
+      <delete>
+        <fileset dir="@{output}" includes="*.jar"/>
+      </delete>
+      <exec executable="${maven.executable}" dir="@{dir}" failonerror="true">
+        <arg value="--batch-mode"/>
+        <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies"/>
+        <arg value="-DincludeScope=@{scope}"/>
+        <arg value="-DexcludeArtifactIds=${source.artifacts}"/>
+        <arg value="-DoutputDirectory=@{output}"/>
+      </exec>
+    </sequential>
+  </macrodef>
+
+  <target name="resolve-mobile-dependencies">
+    <resolve-maven-dependencies dir="../../mobile/shared" output="${mobile.dependencies.dir}"/>
+  </target>
+
+  <target name="resolve-dependencies" depends="resolve-mobile-dependencies">
+    <resolve-maven-dependencies dir="../../federation/shared" output="${federation.shared.dependencies.dir}"/>
+    <resolve-maven-dependencies dir="../../federation/client/accountservice" output="${federation.client.dependencies.dir}"/>
+    <resolve-maven-dependencies dir="../../../utils/apis/monet.api.federation.setupservice" output="${federation.setup.dependencies.dir}"/>
+    <!-- Package the server's mediated dependency graph, avoiding duplicate module versions. -->
+    <resolve-maven-dependencies dir="." output="${server.dependencies.dir}" scope="runtime"/>
+  </target>
+
+  <target depends="init,resolve-dependencies" name="build-server">
     <echo message="${ant.project.name}: ${ant.file}"/>
     <echo message="Project debug: ${project.debug}"/>
 
@@ -148,11 +177,14 @@
     <antcall target="dist-clients"/>
   </target>
 
-  <target name="dist-server">
+  <target name="dist-server" depends="resolve-dependencies">
     <mkdir dir="dist"/>
     <copy includeemptydirs="true" todir="dist">
       <fileset dir="WebContent">
       </fileset>
+    </copy>
+    <copy todir="dist/WEB-INF/lib">
+      <fileset dir="${server.dependencies.dir}" includes="*.jar" excludes="servlet-api-*.jar"/>
     </copy>
     <delete file="dist/WEB-INF/lib/servlet-api.jar"/>
 
@@ -166,12 +198,14 @@
       </fileset>
     </copy>
 
-    <exec executable="bash" os="Linux" dir="dist/WEB-INF">
-      <arg line="../../generate-version.sh"/>
+    <exec executable="bash" os="Linux" dir="${basedir}" failonerror="true">
+      <arg value="generate-version.sh"/>
+      <arg value="dist/WEB-INF"/>
     </exec>
 
-    <exec executable="bash" os="Mac OS X" dir="dist/WEB-INF">
-      <arg line="../../generate-version.sh"/>
+    <exec executable="bash" os="Mac OS X" dir="${basedir}" failonerror="true">
+      <arg value="generate-version.sh"/>
+      <arg value="dist/WEB-INF"/>
     </exec>
 
     <touch file="dist/WEB-INF/version.xml"/>
