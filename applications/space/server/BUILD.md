@@ -1,7 +1,6 @@
 # Generar monet.war
 
-Requisitos: JDK 8, Ant, Maven, Git y Ruby en el PATH, y Sass 3.4.25
-(instalación global o local, como se indica más abajo).
+Requisitos: JDK 8, Ant, Maven y Git.
 También se puede ejecutar el target `beta` con el Ant integrado en IntelliJ,
 seleccionando el JDK 8 para Ant.
 
@@ -42,8 +41,8 @@ antes de limpiar los archivos temporales. Si no encuentra Maven independiente ni
 el integrado de IntelliJ, explica cómo indicar una instalación existente.
 
 También se puede usar `ant -f build.dist.windows.xml beta`: ese archivo importa
-el mismo build. No hace falta Bash ni Git Bash. Ant ejecuta `mvn.cmd` y
-`sass.bat` mediante `cmd.exe`; la instalación local de Sass se ejecuta con Ruby.
+el mismo build. Ant ejecuta `mvn.cmd` mediante `cmd.exe`; los estilos Sass se
+compilan dentro de Java mediante Maven.
 
 El resultado es `build/monet.war`. El target `stable` genera la variante sin
 información de depuración. Estos targets no despliegan el WAR.
@@ -70,24 +69,23 @@ las credenciales existentes de Maven. En Windows se configuran en
 revisa las credenciales de esos IDs. Consulta la
 [configuración de servidores de Maven](https://maven.apache.org/settings.html#servers).
 
-Si Sass no está instalado, se puede instalar dentro del proyecto, sin modificar
-la instalación global de Ruby:
+El target `sass` del cliente usa `sass-pom.xml`, con `sass-maven-plugin:3.7.2`,
+Ruby Sass 3.7.4 y JRuby incluidos. Maven descarga el compilador y sus dependencias
+la primera vez y los conserva en su caché. Se compilan los temas `default` y
+`micv` en `Explorer/war/themes`, sin instalar Ruby ni Sass en el sistema.
+Los parciales `_*.sass` se utilizan mediante sus imports y no generan CSS propio.
+
+Para recompilar solamente los estilos desde esta carpeta:
 
 ```sh
-GEM_HOME="$PWD/../../../out/tools/sass" \
-GEM_SPEC_CACHE="$PWD/../../../out/tools/sass/specs" \
-gem install sass -v 3.4.25 --no-document --install-dir "$PWD/../../../out/tools/sass"
+ant -f build.xml build-client-styles
 ```
 
-El build del cliente detecta esa instalación automáticamente. También admite
-`-Dsass.executable=/ruta/al/sass`, `-Druby.executable=/ruta/al/ruby`,
-`-Dgit.executable=/ruta/al/git` y `-Dmaven.executable=/ruta/al/mvn`.
+La configuración del compilador está documentada en el
+[plugin de Sass](https://geodienstencentrum.github.io/sass-maven-plugin/update-stylesheets-mojo.html).
 
-En Windows se puede instalar Sass globalmente con:
-
-```bat
-gem install sass -v 3.4.25 --no-document
-```
+El build admite `-Dgit.executable=/ruta/al/git` y
+`-Dmaven.executable=/ruta/al/mvn`.
 
 Si IntelliJ no encuentra las herramientas en el PATH, añade
 sus rutas en las propiedades de Ant, sin comillas alrededor de los valores:
@@ -95,7 +93,6 @@ sus rutas en las propiedades de Ant, sin comillas alrededor de los valores:
 ```properties
 maven.executable=C:/Program Files/Apache Maven/bin/mvn.cmd
 git.executable=C:/Program Files/Git/cmd/git.exe
-sass.executable=C:/Ruby/bin/sass.bat
 ```
 
 Selecciona el JDK 8 en la configuración de ejecución de Ant de IntelliJ.

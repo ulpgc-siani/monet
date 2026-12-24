@@ -330,6 +330,19 @@
   <target name="build-clients-debug">
     <ant dir="../client/explorer/Explorer" target="build-debug"/>
   </target>
+
+  <target name="build-client-styles" depends="check-maven">
+    <property name="styles.source.directory" location="../client/explorer/Explorer/web/themes"/>
+    <property name="styles.output.directory" location="../client/explorer/Explorer/war/themes"/>
+    <run-maven dir="../client/explorer/Explorer">
+      <arg value="--batch-mode"/>
+      <arg value="-f"/>
+      <arg value="sass-pom.xml"/>
+      <arg value="-Dstyles.source.directory=${styles.source.directory}"/>
+      <arg value="-Dstyles.output.directory=${styles.output.directory}"/>
+      <arg value="nl.geodienstencentrum.maven:sass-maven-plugin:3.7.2:update-stylesheets"/>
+    </run-maven>
+  </target>
   
   <target name="dist">
     <antcall target="dist-server"/>
