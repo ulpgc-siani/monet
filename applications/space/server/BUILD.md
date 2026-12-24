@@ -19,6 +19,28 @@ En Windows, con `JAVA_HOME` apuntando al JDK 8:
 ant -f build.xml beta
 ```
 
+En Windows el build detecta automáticamente el Maven integrado de IntelliJ,
+sin necesidad de añadirlo al PATH. Busca el IDE que ejecuta Ant, las instalaciones
+de JetBrains en Program Files, las instalaciones por usuario en AppData/Local/Programs
+y las ubicaciones habituales de Toolbox, incluidas las antiguas con canales y
+números de build. La consola muestra el ejecutable seleccionado.
+
+La prioridad es: ruta explícita, `maven.home` o `MAVEN_HOME`/`M2_HOME`, Maven en
+el PATH y, por último, Maven integrado de IntelliJ. Si encuentra varios IDE sin
+uno activo identificado, utiliza el lanzador de Maven modificado más recientemente.
+
+Para una instalación en una carpeta personalizada que no se detecte, sigue siendo
+posible indicar la ruta real de Maven:
+
+```bat
+ant -f build.xml "-Dmaven.executable=C:/herramientas/apache-maven/bin/mvn.cmd" beta
+```
+
+El build también detecta `MAVEN_HOME` o `M2_HOME` (la carpeta de Maven que contiene
+`bin`). `-Dmaven.executable` tiene prioridad. La comprobación de Maven se realiza
+antes de limpiar los archivos temporales. Si no encuentra Maven independiente ni
+el integrado de IntelliJ, explica cómo indicar una instalación existente.
+
 También se puede usar `ant -f build.dist.windows.xml beta`: ese archivo importa
 el mismo build. No hace falta Bash ni Git Bash. Ant ejecuta `mvn.cmd` y
 `sass.bat` mediante `cmd.exe`; la instalación local de Sass se ejecuta con Ruby.

@@ -4,7 +4,19 @@
   <property name="debuglevel" value="source,lines,vars"/>
   <property name="target" value="1.7"/>
   <property name="source" value="1.7"/>
-  <condition property="maven.executable" value="mvn.cmd" else="mvn">
+  <condition property="maven.command.name" value="mvn.cmd" else="mvn">
+    <os family="windows"/>
+  </condition>
+  <condition property="maven.home" value="${env.MAVEN_HOME}">
+    <isset property="env.MAVEN_HOME"/>
+  </condition>
+  <condition property="maven.home" value="${env.M2_HOME}">
+    <isset property="env.M2_HOME"/>
+  </condition>
+  <condition property="maven.executable" value="${maven.home}/bin/${maven.command.name}">
+    <isset property="maven.home"/>
+  </condition>
+  <condition property="maven.search.windows">
     <os family="windows"/>
   </condition>
   <property name="git.executable" value="git"/>
@@ -97,6 +109,103 @@
   <target depends="build-server,build-clients" name="build"/>
   <target depends="build-server,build-clients-debug" name="build-debug"/>
 
+  <target name="detect-maven-path" if="maven.search.windows" unless="maven.executable">
+    <condition property="maven.windows.path" value="${env.Path}" else="${env.PATH}">
+      <isset property="env.Path"/>
+    </condition>
+    <available file="mvn.cmd" filepath="${maven.windows.path}"
+               property="maven.executable" value="mvn.cmd"/>
+  </target>
+
+  <target name="detect-intellij-maven" depends="detect-maven-path"
+          if="maven.search.windows" unless="maven.executable">
+    <!-- Ant bundled with IntelliJ can live at different depths inside the IDE. -->
+    <dirname property="maven.ant.parent1" file="${ant.home}"/>
+    <dirname property="maven.ant.parent2" file="${maven.ant.parent1}"/>
+    <dirname property="maven.ant.parent3" file="${maven.ant.parent2}"/>
+    <dirname property="maven.ant.parent4" file="${maven.ant.parent3}"/>
+    <dirname property="maven.ant.parent5" file="${maven.ant.parent4}"/>
+    <patternset id="intellij.maven.locations">
+      <include name="IntelliJ*/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+      <include name="IDEA*/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+      <!-- Toolbox: product / channel / build, including older installation layouts. -->
+      <include name="IDEA*/*/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+      <include name="IDEA*/*/*/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+      <include name="IDEA*/*/*/*/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+    </patternset>
+    <pathconvert property="maven.executable" setonempty="false">
+      <first count="1">
+        <union>
+          <!-- Prefer the IDE running this Ant invocation, also for custom install paths. -->
+          <restrict>
+            <exists/>
+            <resources>
+              <file file="${idea.home.path}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${env.IDEA_HOME}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${ant.home}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${maven.ant.parent1}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${maven.ant.parent2}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${maven.ant.parent3}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${maven.ant.parent4}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+              <file file="${maven.ant.parent5}/plugins/maven/lib/maven3/bin/mvn.cmd"/>
+            </resources>
+          </restrict>
+          <!-- Otherwise prefer the most recently modified bundled Maven launcher. -->
+          <sort>
+            <reverse><date/></reverse>
+            <union>
+              <fileset dir="${env.ProgramFiles}/JetBrains" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+              <fileset dir="${env.ProgramW6432}/JetBrains" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+              <fileset dir="${env.ProgramFiles(x86)}/JetBrains" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+              <fileset dir="${env.LOCALAPPDATA}/Programs" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+              <fileset dir="${env.LOCALAPPDATA}/Programs/JetBrains" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+              <fileset dir="${env.LOCALAPPDATA}/JetBrains/Toolbox/apps" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+              <fileset dir="${env.APPDATA}/JetBrains/Toolbox/apps" erroronmissingdir="false" casesensitive="false">
+                <patternset refid="intellij.maven.locations"/>
+              </fileset>
+            </union>
+          </sort>
+        </union>
+      </first>
+    </pathconvert>
+  </target>
+
+  <target name="resolve-maven-executable" depends="detect-intellij-maven">
+    <property name="maven.executable" value="${maven.command.name}"/>
+  </target>
+
+  <target name="check-maven" depends="resolve-maven-executable" unless="maven.checked">
+    <echo message="Maven executable: ${maven.executable}"/>
+    <exec executable="${maven.executable}" osfamily="unix" failifexecutionfails="false" resultproperty="maven.check.status">
+      <arg value="--version"/>
+    </exec>
+    <exec executable="cmd.exe" osfamily="windows" failifexecutionfails="false" resultproperty="maven.check.status">
+      <arg value="/d"/>
+      <arg value="/c"/>
+      <arg value="call"/>
+      <arg value="${maven.executable}"/>
+      <arg value="--version"/>
+    </exec>
+    <fail message="No se puede ejecutar Maven (${maven.executable}). En Windows se busca tambien el Maven integrado de IntelliJ. Si tu instalacion esta en otra carpeta, define MAVEN_HOME/M2_HOME o indica su ruta: ant -Dmaven.executable=C:/ruta/apache-maven/bin/mvn.cmd beta">
+      <condition>
+        <not><equals arg1="${maven.check.status}" arg2="0"/></not>
+      </condition>
+    </fail>
+    <property name="maven.checked" value="true"/>
+  </target>
+
   <macrodef name="resolve-maven-dependencies">
     <attribute name="dir"/>
     <attribute name="output"/>
@@ -117,6 +226,7 @@
       <exec executable="cmd.exe" osfamily="windows" dir="@{dir}" failonerror="true">
         <arg value="/d"/>
         <arg value="/c"/>
+        <arg value="call"/>
         <arg value="${maven.executable}"/>
         <arg value="--batch-mode"/>
         <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies"/>
@@ -127,7 +237,7 @@
     </sequential>
   </macrodef>
 
-  <target name="resolve-mobile-dependencies">
+  <target name="resolve-mobile-dependencies" depends="check-maven">
     <resolve-maven-dependencies dir="../../mobile/shared" output="${mobile.dependencies.dir}"/>
   </target>
 
@@ -318,14 +428,14 @@ Generate host: ${build.host}
     <move file="build/monet.war.tmp" tofile="build/monet.war" overwrite="true"/>
   </target>
 
-  <target name="beta" depends="clean-build" >
+  <target name="beta" depends="check-maven,clean-build" >
     <antcall target="build-debug">
       <param name="project.debug" value="true"/>
     </antcall>
     <antcall target="generate-war"/>
   </target>
 
-  <target depends="clean-build" name="stable">
+  <target depends="check-maven,clean-build" name="stable">
     <antcall target="build">
       <param name="project.debug" value="false"/>
     </antcall>
@@ -334,7 +444,7 @@ Generate host: ${build.host}
 
   <!-- MVM -->
 
-  <target depends="clean-build" name="mvm-only-server">
+  <target depends="check-maven,clean-build" name="mvm-only-server">
     <antcall target="build-server">
       <param name="project.debug" value="true"/>
     </antcall>
@@ -343,7 +453,7 @@ Generate host: ${build.host}
     <antcall target="deploy-mvm"/>
   </target>
 
-  <target depends="clean-build" name="mvm">
+  <target depends="check-maven,clean-build" name="mvm">
     <antcall target="build">
       <param name="project.debug" value="true"/>
     </antcall>
