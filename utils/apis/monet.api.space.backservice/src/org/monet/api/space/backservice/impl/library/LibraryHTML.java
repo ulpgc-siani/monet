@@ -37,7 +37,7 @@ public class LibraryHTML {
     htmlEntities.put("&amp;","&"); 
     htmlEntities.put("&quot;","\"");
     htmlEntities.put("&aacute;","á"); 
-    htmlEntities.put("&Aacute;","�?");
+    htmlEntities.put("&Aacute;","\u00C1");
     htmlEntities.put("&agrave;","à"); 
     htmlEntities.put("&Agrave;","À");
     htmlEntities.put("&acirc;","â"); 
@@ -59,7 +59,7 @@ public class LibraryHTML {
     htmlEntities.put("&euml;","ë"); 
     htmlEntities.put("&Euml;","Ë");
     htmlEntities.put("&iuml;","ï"); 
-    htmlEntities.put("&Iuml;","�?");
+    htmlEntities.put("&Iuml;","\u00CF");
     htmlEntities.put("&ocirc;","ô"); 
     htmlEntities.put("&Ocirc;","Ô");
     htmlEntities.put("&ouml;","ö"); 
