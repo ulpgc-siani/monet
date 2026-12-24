@@ -7,6 +7,7 @@
   <condition property="maven.executable" value="mvn.cmd" else="mvn">
     <os family="windows"/>
   </condition>
+  <property name="git.executable" value="git"/>
   <property name="mobile.dependencies.dir" location="build/dependencies/mobile-shared"/>
   <property name="federation.shared.dependencies.dir" location="build/dependencies/federation-shared"/>
   <property name="federation.client.dependencies.dir" location="build/dependencies/federation-client"/>
@@ -78,10 +79,17 @@
     <mkdir dir="dist/WEB-INF/classes"/>
   </target>
 
-  <target name="clean">
-    <delete dir="build"/>
+  <target name="clean-build">
+    <!-- Preserve the last successful WAR until its replacement is complete. -->
+    <delete dir="build/dependencies"/>
+    <delete file="build/monet.war.tmp"/>
     <delete dir="dist"/>
+    <delete dir="dist_monet"/>
     <delete dir="WebContent/WEB-INF/classes"/>
+  </target>
+
+  <target name="clean" depends="clean-build">
+    <delete dir="build"/>
   </target>
 
   <target depends="clean" name="cleanall"/>
@@ -98,7 +106,18 @@
       <delete>
         <fileset dir="@{output}" includes="*.jar"/>
       </delete>
-      <exec executable="${maven.executable}" dir="@{dir}" failonerror="true">
+      <exec executable="${maven.executable}" osfamily="unix" dir="@{dir}" failonerror="true">
+        <arg value="--batch-mode"/>
+        <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies"/>
+        <arg value="-DincludeScope=@{scope}"/>
+        <arg value="-DexcludeArtifactIds=${source.artifacts}"/>
+        <arg value="-DoutputDirectory=@{output}"/>
+      </exec>
+      <!-- Windows batch launchers must be run through cmd.exe. -->
+      <exec executable="cmd.exe" osfamily="windows" dir="@{dir}" failonerror="true">
+        <arg value="/d"/>
+        <arg value="/c"/>
+        <arg value="${maven.executable}"/>
         <arg value="--batch-mode"/>
         <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies"/>
         <arg value="-DincludeScope=@{scope}"/>
@@ -177,6 +196,34 @@
     <antcall target="dist-clients"/>
   </target>
 
+  <target name="generate-version">
+    <mkdir dir="dist/WEB-INF"/>
+    <exec executable="${git.executable}" dir="${basedir}" failonerror="true" outputproperty="build.git.info">
+      <arg value="log"/>
+      <arg value="-1"/>
+      <arg value="--format=commit %H%nAuthor: %an%nDate: %aD"/>
+    </exec>
+    <tstamp>
+      <format property="build.date" pattern="dd/MM/yyyy HH:mm"/>
+    </tstamp>
+    <property name="build.host" value="${os.name} ${os.version} ${os.arch}"/>
+    <loadresource property="build.git.info.xml">
+      <string value="${build.git.info}"/>
+      <filterchain>
+        <tokenfilter>
+          <replacestring from="&amp;" to="&amp;amp;"/>
+          <replacestring from="&lt;" to="&amp;lt;"/>
+          <replacestring from="&gt;" to="&amp;gt;"/>
+        </tokenfilter>
+      </filterchain>
+    </loadresource>
+    <echo file="dist/WEB-INF/version.txt" encoding="UTF-8">${build.git.info}
+Generate WAR date: ${build.date}
+Generate host: ${build.host}
+</echo>
+    <echo file="dist/WEB-INF/version.xml" encoding="UTF-8">&lt;monet-info&gt;${build.git.info.xml}&lt;/monet-info&gt;&lt;monet-generatedate&gt;${build.date}&lt;/monet-generatedate&gt;&lt;monet-generatehost&gt;${build.host}&lt;/monet-generatehost&gt;</echo>
+  </target>
+
   <target name="dist-server" depends="resolve-dependencies">
     <mkdir dir="dist"/>
     <copy includeemptydirs="true" todir="dist">
@@ -198,17 +245,7 @@
       </fileset>
     </copy>
 
-    <exec executable="bash" os="Linux" dir="${basedir}" failonerror="true">
-      <arg value="generate-version.sh"/>
-      <arg value="dist/WEB-INF"/>
-    </exec>
-
-    <exec executable="bash" os="Mac OS X" dir="${basedir}" failonerror="true">
-      <arg value="generate-version.sh"/>
-      <arg value="dist/WEB-INF"/>
-    </exec>
-
-    <touch file="dist/WEB-INF/version.xml"/>
+    <antcall target="generate-version"/>
     <loadfile property="monet-info" srcFile="dist/WEB-INF/version.xml"/>
     <delete file="dist/WEB-INF/version.xml"/>
     <replace file="dist/WEB-INF/web.dist.xml" token="#monet-info#" value="${monet-info}"/>
@@ -270,23 +307,25 @@
       <include name="**/*"/>
     </fileset>
 
-    <war destfile="build/monet.war" webxml="dist/WEB-INF/web.xml">
+    <delete file="build/monet.war.tmp"/>
+    <war destfile="build/monet.war.tmp" webxml="dist/WEB-INF/web.xml">
       <zipfileset dir="dist">
         <exclude name="**/office/ide/images/*"/>
         <exclude name="**/office/ide/*"/>
         <exclude name="**/office/ide"/>
       </zipfileset>
     </war>
+    <move file="build/monet.war.tmp" tofile="build/monet.war" overwrite="true"/>
   </target>
 
-  <target name="beta" depends="clean" >
+  <target name="beta" depends="clean-build" >
     <antcall target="build-debug">
       <param name="project.debug" value="true"/>
     </antcall>
     <antcall target="generate-war"/>
   </target>
 
-  <target depends="clean" name="stable">
+  <target depends="clean-build" name="stable">
     <antcall target="build">
       <param name="project.debug" value="false"/>
     </antcall>
@@ -295,7 +334,7 @@
 
   <!-- MVM -->
 
-  <target depends="clean" name="mvm-only-server">
+  <target depends="clean-build" name="mvm-only-server">
     <antcall target="build-server">
       <param name="project.debug" value="true"/>
     </antcall>
@@ -304,7 +343,7 @@
     <antcall target="deploy-mvm"/>
   </target>
 
-  <target depends="clean" name="mvm">
+  <target depends="clean-build" name="mvm">
     <antcall target="build">
       <param name="project.debug" value="true"/>
     </antcall>

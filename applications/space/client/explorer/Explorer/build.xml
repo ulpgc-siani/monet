@@ -3,8 +3,27 @@
 
   <property name="gwt.sdk" location="../gwt_sdk" />
   <property name="local.sass" location="../../../../../out/tools/sass/gems/sass-3.4.25/bin/sass"/>
-  <condition property="sass.executable" value="${local.sass}" else="sass">
-    <available file="${local.sass}"/>
+  <property name="ruby.executable" value="ruby"/>
+  <condition property="sass.use.local">
+    <and>
+      <available file="${local.sass}"/>
+      <not><isset property="sass.executable"/></not>
+    </and>
+  </condition>
+  <condition property="sass.use.windows">
+    <and>
+      <os family="windows"/>
+      <not><isset property="sass.use.local"/></not>
+    </and>
+  </condition>
+  <condition property="sass.use.unix">
+    <and>
+      <not><os family="windows"/></not>
+      <not><isset property="sass.use.local"/></not>
+    </and>
+  </condition>
+  <condition property="sass.executable" value="sass.bat" else="sass">
+    <os family="windows"/>
   </condition>
 
   <path id="project.class.path">
@@ -85,17 +104,48 @@
     <delete dir="war"/>
   </target>
 
-  <target name="sass">
+  <macrodef name="compile-styles">
+    <attribute name="executable"/>
+    <element name="launcher-args" optional="true"/>
+    <sequential>
+      <apply executable="@{executable}" dest="${css-dest}" failonerror="true">
+        <launcher-args/>
+        <srcfile/>
+        <targetfile/>
+        <fileset dir="web/themes/${theme-name}/styles" includes="**/*.sass" excludes="**/_*"/>
+        <mapper type="glob" from="*.sass" to="*.css"/>
+        <arg value="--sourcemap=none"/>
+      </apply>
+    </sequential>
+  </macrodef>
+
+  <target name="sass-prepare">
     <property name="css-dest" location="war/themes/${theme-name}/styles"/>
     <mkdir dir="${css-dest}"/>
-    <apply executable="${sass.executable}" dest="${css-dest}" failonerror="true">
-      <srcfile/>
-      <targetfile/>
-      <fileset dir="web/themes/${theme-name}/styles" includes="**/*.sass" excludes="**/_*"/>
-      <mapper type="glob" from="*.sass" to="*.css"/>
-      <arg value="--sourcemap=none" />
-    </apply>
+  </target>
 
+  <!-- Invoke the local Ruby script explicitly; Windows cannot run its Unix shebang. -->
+  <target name="sass-local" depends="sass-prepare" if="sass.use.local">
+    <compile-styles executable="${ruby.executable}">
+      <launcher-args><arg value="${local.sass}"/></launcher-args>
+    </compile-styles>
+  </target>
+
+  <target name="sass-windows" depends="sass-prepare" if="sass.use.windows">
+    <compile-styles executable="cmd.exe">
+      <launcher-args>
+        <arg value="/d"/>
+        <arg value="/c"/>
+        <arg value="${sass.executable}"/>
+      </launcher-args>
+    </compile-styles>
+  </target>
+
+  <target name="sass-unix" depends="sass-prepare" if="sass.use.unix">
+    <compile-styles executable="${sass.executable}"/>
+  </target>
+
+  <target name="sass" depends="sass-local,sass-windows,sass-unix">
     <delete includeemptydirs="true">
       <fileset dir="war/themes/${theme-name}/styles"  >
         <and>
