@@ -5,15 +5,18 @@
     <file url="file://$PROJECT_DIR$/../../applications/docservice/server/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/docservice/server/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/client/accountservice" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../../applications/federation/client/accountservice/src" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/client/accountservice/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/client/accountservice/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/server" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/server/src" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/server/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/shared" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../../applications/federation/shared/src" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/shared/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/federation/shared/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/mobile/shared" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../../applications/mobile/shared/src" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/mobile/shared/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/mobile/shared/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../../applications/space/server" charset="UTF-8" />

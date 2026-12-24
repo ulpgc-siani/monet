@@ -20,6 +20,14 @@
     <os family="windows"/>
   </condition>
   <property name="git.executable" value="git"/>
+  <!-- JDK 8 reports java.home as its jre subdirectory. -->
+  <condition property="maven.java.home" value="${java.home}/..">
+    <or>
+      <available file="${java.home}/../bin/javac"/>
+      <available file="${java.home}/../bin/javac.exe"/>
+    </or>
+  </condition>
+  <property name="maven.java.home" value="${java.home}"/>
   <property name="mobile.dependencies.dir" location="build/dependencies/mobile-shared"/>
   <property name="federation.shared.dependencies.dir" location="build/dependencies/federation-shared"/>
   <property name="federation.client.dependencies.dir" location="build/dependencies/federation-client"/>
@@ -189,9 +197,11 @@
   <target name="check-maven" depends="resolve-maven-executable" unless="maven.checked">
     <echo message="Maven executable: ${maven.executable}"/>
     <exec executable="${maven.executable}" osfamily="unix" failifexecutionfails="false" resultproperty="maven.check.status">
+      <env key="JAVA_HOME" value="${maven.java.home}"/>
       <arg value="--version"/>
     </exec>
     <exec executable="cmd.exe" osfamily="windows" failifexecutionfails="false" resultproperty="maven.check.status">
+      <env key="JAVA_HOME" value="${maven.java.home}"/>
       <arg value="/d"/>
       <arg value="/c"/>
       <arg value="call"/>
@@ -206,6 +216,38 @@
     <property name="maven.checked" value="true"/>
   </target>
 
+  <macrodef name="run-maven">
+    <attribute name="dir" default="."/>
+    <element name="arguments" implicit="true"/>
+    <sequential>
+      <exec executable="${maven.executable}" osfamily="unix" dir="@{dir}" failonerror="true">
+        <env key="JAVA_HOME" value="${maven.java.home}"/>
+        <arguments/>
+      </exec>
+      <!-- Windows batch launchers must be run through cmd.exe. -->
+      <exec executable="cmd.exe" osfamily="windows" dir="@{dir}" failonerror="true">
+        <env key="JAVA_HOME" value="${maven.java.home}"/>
+        <arg value="/d"/>
+        <arg value="/c"/>
+        <arg value="call"/>
+        <arg value="${maven.executable}"/>
+        <arguments/>
+      </exec>
+    </sequential>
+  </macrodef>
+
+  <target name="prepare-local-modules" depends="check-maven" unless="local.modules.installed">
+    <run-maven>
+      <arg value="--batch-mode"/>
+      <arg value="-f"/>
+      <arg value="build-support/pom.xml"/>
+      <arg value="-DskipTests"/>
+      <arg value="clean"/>
+      <arg value="install"/>
+    </run-maven>
+    <property name="local.modules.installed" value="true"/>
+  </target>
+
   <macrodef name="resolve-maven-dependencies">
     <attribute name="dir"/>
     <attribute name="output"/>
@@ -215,29 +257,17 @@
       <delete>
         <fileset dir="@{output}" includes="*.jar"/>
       </delete>
-      <exec executable="${maven.executable}" osfamily="unix" dir="@{dir}" failonerror="true">
+      <run-maven dir="@{dir}">
         <arg value="--batch-mode"/>
         <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies"/>
         <arg value="-DincludeScope=@{scope}"/>
         <arg value="-DexcludeArtifactIds=${source.artifacts}"/>
         <arg value="-DoutputDirectory=@{output}"/>
-      </exec>
-      <!-- Windows batch launchers must be run through cmd.exe. -->
-      <exec executable="cmd.exe" osfamily="windows" dir="@{dir}" failonerror="true">
-        <arg value="/d"/>
-        <arg value="/c"/>
-        <arg value="call"/>
-        <arg value="${maven.executable}"/>
-        <arg value="--batch-mode"/>
-        <arg value="org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies"/>
-        <arg value="-DincludeScope=@{scope}"/>
-        <arg value="-DexcludeArtifactIds=${source.artifacts}"/>
-        <arg value="-DoutputDirectory=@{output}"/>
-      </exec>
+      </run-maven>
     </sequential>
   </macrodef>
 
-  <target name="resolve-mobile-dependencies" depends="check-maven">
+  <target name="resolve-mobile-dependencies" depends="prepare-local-modules">
     <resolve-maven-dependencies dir="../../mobile/shared" output="${mobile.dependencies.dir}"/>
   </target>
 
@@ -428,14 +458,14 @@ Generate host: ${build.host}
     <move file="build/monet.war.tmp" tofile="build/monet.war" overwrite="true"/>
   </target>
 
-  <target name="beta" depends="check-maven,clean-build" >
+  <target name="beta" depends="check-maven,clean-build,prepare-local-modules" >
     <antcall target="build-debug">
       <param name="project.debug" value="true"/>
     </antcall>
     <antcall target="generate-war"/>
   </target>
 
-  <target depends="check-maven,clean-build" name="stable">
+  <target depends="check-maven,clean-build,prepare-local-modules" name="stable">
     <antcall target="build">
       <param name="project.debug" value="false"/>
     </antcall>
@@ -444,7 +474,7 @@ Generate host: ${build.host}
 
   <!-- MVM -->
 
-  <target depends="check-maven,clean-build" name="mvm-only-server">
+  <target depends="check-maven,clean-build,prepare-local-modules" name="mvm-only-server">
     <antcall target="build-server">
       <param name="project.debug" value="true"/>
     </antcall>
@@ -453,7 +483,7 @@ Generate host: ${build.host}
     <antcall target="deploy-mvm"/>
   </target>
 
-  <target depends="check-maven,clean-build" name="mvm">
+  <target depends="check-maven,clean-build,prepare-local-modules" name="mvm">
     <antcall target="build">
       <param name="project.debug" value="true"/>
     </antcall>

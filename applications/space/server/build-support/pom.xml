@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.siani.monet</groupId>
+  <artifactId>space-local-modules</artifactId>
+  <version>1.0</version>
+  <packaging>pom</packaging>
+  <!-- Install the checked-out modules before resolving Space's dependency graph. -->
+  <modules>
+    <module>../../../mobile/shared</module>
+    <module>../../../federation/shared</module>
+    <module>../../../federation/client/accountservice</module>
+    <module>../../../../utils/apis/monet.api.federation.setupservice</module>
+    <module>../../../../utils/apis/monet.api.space.backservice</module>
+  </modules>
+</project>
